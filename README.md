@@ -1,42 +1,81 @@
 # Twiggy Genie
 
-Food ordering from any MCP-capable assistant.
+Order food from any MCP-capable assistant, or from Twiggy's own chat agent, Genie.
 
-## Setup
+- Live app: _add after deploying_
+- MCP endpoint: `<live app>/mcp` (Streamable HTTP, bearer token)
+- Design notes: [ARCHITECTURE.md](ARCHITECTURE.md)
 
-Needs Node 22+ and Postgres.
+## Test login
 
-```bash
-npm install
-cp .env.example .env.local      # set DATABASE_URL
-export DATABASE_URL=...         # same value, for the seed script
-npm run seed
-npm run dev
-npm test                        # unit tests
-npm run smoke                   # end to end over MCP, with the dev server running
-```
+`demo@twiggy.test` / `twiggy-demo-123` (vegetarian, peanut allergy, Bengaluru). It is shared, so sign up for a private account.
 
 ## Get a test token
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://YOUR-APP/api/eval/token \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
 
-Use it as `Authorization: Bearer <token>` on `http://localhost:3000/mcp`.
-In MCP Inspector (`npx @modelcontextprotocol/inspector`), pick Streamable HTTP, enter the URL and add the header.
+Use it as `Authorization: Bearer <token>`. In MCP Inspector (`npx @modelcontextprotocol/inspector`), choose
+Streamable HTTP, enter `https://YOUR-APP/mcp` and add that header.
+
+## Setup
+
+Needs Node 22+ and Postgres. Copy `.env.example` to `.env.local` and fill in `DATABASE_URL` and `LLM_API_KEY`.
+
+```bash
+npm install
+DATABASE_URL=... npm run seed   # Windows: set "DATABASE_URL=..." first
+npm run dev
+```
+
+On Vercel, set `DATABASE_URL`, `LLM_API_KEY` (and `LLM_BASE_URL`, `LLM_MODEL` if not using Gemini).
+The `vercel-build` script creates the tables and seeds them on every deploy; it is safe to repeat.
+
+## Tests
+
+| Command | Checks |
+|---|---|
+| `npm test` | Diet, allergen, hours, lifecycle, "yes" and constraint parsing |
+| `npm run smoke` | Official MCP client over HTTP: isolation, confirmation ids, ₹2,000 rule (needs a running app) |
+| `npm run agent-test` | Genie's confirmation gates with a scripted model. Start the app with `LLM_BASE_URL=http://localhost:4010 LLM_API_KEY=mock` |
+| `npm run eval` | The sample intents with the real model (below) |
+
+## Evals
+
+```bash
+BASE_URL=https://YOUR-APP EVAL_DELAY_MS=5000 npm run eval
+```
+
+Writes [`evals/results.md`](evals/results.md): task success, constraint violations, tool calls, latency, tokens and cost.
+The delay helps stay inside free-tier rate limits. **Results: not run yet.**
 
 ## Feature status
 
-| Requirement | Status |
+| Item | Status |
 |---|---|
-| M1 Auth and profile | API done, no UI |
+| M1 Auth and profile | Done |
 | M2 Commerce API and simulator | Done |
-| M3 MCP server | Done, checked with the official SDK client |
-| M4 Genie agent | Not started |
-| M5 Guardrails | Done in the commerce layer |
-| M6 Evals | Not started |
+| M3 MCP server | Done; checked with the official SDK client |
+| M4 Genie agent | Built; gates tested with a scripted model, not yet with a real one |
+| M5 Guardrails in code | Done |
+| M6 Evals | Script done; results pending |
+| G1 Streaming and tool trace | Done |
+| G2 "Your usual" | Done |
+| G3 Live tracking (SSE) | Done |
+| Bonus | Voice in and out, Hinglish prompts and yes-words, time-of-day suggestions |
+| Group orders | Not built |
+
+## REST API
+
+All except auth and the eval token need the bearer token.
+
+`POST /api/auth/signup|login` · `GET|PUT /api/profile` · `GET /api/restaurants` · `GET /api/restaurants/:id/menu` ·
+`GET|POST /api/cart` · `POST /api/orders/preview` · `GET|POST /api/orders` · `GET /api/orders/:id` ·
+`GET /api/orders/:id/stream` · `POST /api/orders/:id/cancel` · `POST|DELETE /api/chat`
 
 ## AI usage log
 
 - 23 Dec: Claude (Sonnet 5.6) wrote the first version of the schema, commerce logic, MCP server, API routes and tests.
+- 24 Dec: Claude (Sonnet 5.6) wrote the first version of the Genie agent, web UI, eval script, tests and docs.
