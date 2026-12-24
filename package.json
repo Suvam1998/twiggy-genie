@@ -9,7 +9,10 @@
     "seed": "tsx scripts/seed.ts",
     "test": "vitest run",
     "smoke": "tsx scripts/smoke.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "vercel-build": "tsx scripts/seed.ts && next build",
+    "eval": "tsx evals/run.ts",
+    "agent-test": "tsx scripts/agent-test.ts"
   },
   "keywords": [],
   "author": "",

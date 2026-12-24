@@ -242,9 +242,10 @@ const orderView = (o: any) => ({
   placed_at: o.placed_at.toISOString() as string,
 });
 
-async function findOrder(user: User, orderId: string) {
+async function findOrder(user: User, orderId: string, c?: PoolClient) {
   const id = z.string().uuid().parse(orderId);
-  const [o] = await query('SELECT * FROM orders WHERE id = $1 AND user_id = $2', [id, user.id]);
+  const sql = 'SELECT * FROM orders WHERE id = $1 AND user_id = $2';
+  const [o] = c ? (await c.query(sql, [id, user.id])).rows : await query(sql, [id, user.id]);
   if (!o) throw new AppError('NOT_FOUND', 'No such order', 404);
   return o;
 }
@@ -253,7 +254,7 @@ export const trackOrder = async (user: User, orderId: string) => orderView(await
 
 export async function cancelOrder(user: User, orderId: string) {
   return withUserLock(user.id, async (c) => {
-    const current = orderView(await findOrder(user, orderId));
+    const current = orderView(await findOrder(user, orderId, c));
     if (current.status === 'CANCELLED') return current;
     if (!['PLACED', 'ACCEPTED'].includes(current.status)) {
       throw new AppError('TOO_LATE_TO_CANCEL', `The order is already ${current.status}`, 409);
@@ -261,4 +262,21 @@ export async function cancelOrder(user: User, orderId: string) {
     await c.query('UPDATE orders SET cancelled_at = now() WHERE id = $1', [current.order_id]);
     return { ...current, status: 'CANCELLED' };
   });
+}
+
+/** The user's most repeated past orders, for "your usual". */
+export async function usualOrders(user: User) {
+  return query<{ restaurant_name: string; dishes: string; times: number }>(
+    `SELECT r.name AS restaurant_name, x.dishes, count(*)::int AS times
+     FROM (SELECT o.restaurant_id, o.placed_at,
+             (SELECT string_agg((i->>'quantity') || 'x ' || (i->>'name'), ', ' ORDER BY i->>'name')
+              FROM jsonb_array_elements(o.items) i) AS dishes
+           FROM orders o WHERE o.user_id = $1 AND o.cancelled_at IS NULL) x
+     JOIN restaurants r ON r.id = x.restaurant_id
+     GROUP BY r.name, x.dishes ORDER BY count(*) DESC, max(x.placed_at) DESC LIMIT 3`, [user.id]);
+}
+
+export async function listOrders(user: User) {
+  const rows = await query('SELECT * FROM orders WHERE user_id = $1 ORDER BY placed_at DESC LIMIT 10', [user.id]);
+  return { orders: rows.map(orderView) };
 }

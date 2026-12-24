@@ -76,3 +76,12 @@ CREATE TABLE IF NOT EXISTS orders (
   cancelled_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS orders_user ON orders (user_id, placed_at DESC);
+
+-- One server-side conversation per user, so the client cannot forge history or a pending confirmation.
+CREATE TABLE IF NOT EXISTS chats (
+  user_id uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+  state jsonb NOT NULL,
+  busy_until timestamptz,
+  window_start timestamptz NOT NULL DEFAULT now(),
+  window_count integer NOT NULL DEFAULT 0
+);
