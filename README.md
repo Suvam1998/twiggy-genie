@@ -2,8 +2,8 @@
 
 Order food from any MCP-capable assistant, or from Twiggy's own chat agent, Genie.
 
-- Live app: _add after deploying_
-- MCP endpoint: `<live app>/mcp` (Streamable HTTP, bearer token)
+- Live app: https://twiggy-genie-brown-seven.vercel.app
+- MCP endpoint: `https://twiggy-genie-brown-seven.vercel.app/mcp` (Streamable HTTP, bearer token)
 - Design notes: [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Test login
@@ -49,7 +49,21 @@ BASE_URL=https://YOUR-APP EVAL_DELAY_MS=5000 npm run eval
 ```
 
 Writes [`evals/results.md`](evals/results.md): task success, constraint violations, tool calls, latency, tokens and cost.
-The delay helps stay inside free-tier rate limits. **Results: not run yet.**
+The delay helps stay inside free-tier rate limits.
+
+Latest run, 24 Dec 2026, against the live app with `gemini-3.5-flash-lite`:
+
+| Metric | Value |
+|---|---|
+| Task success | 38/40 (95%) |
+| Intents with a constraint violation | 0 |
+| Average tool calls | 3.8 |
+| Average latency per intent | 8.0 s |
+| Tokens (input / output) | 398,248 / 4,174 |
+| Cost | US$0 (free tier) |
+
+The two failures were model timeouts (no reply within 25 s). A single retry was added after this run.
+One intent hit a rate limit and passed when retried.
 
 ## Feature status
 
@@ -60,7 +74,7 @@ The delay helps stay inside free-tier rate limits. **Results: not run yet.**
 | M3 MCP server | Done; checked with the official SDK client |
 | M4 Genie agent | Done; an order works end to end with Gemini on the live app |
 | M5 Guardrails in code | Done |
-| M6 Evals | Script done; results pending |
+| M6 Evals | Done; 38/40 on the latest run |
 | G1 Streaming and tool trace | Done |
 | G2 "Your usual" | Done |
 | G3 Live tracking (SSE) | Done |

@@ -10,7 +10,22 @@ export interface Message {
 }
 export interface Usage { input: number; output: number }
 
-export async function complete(
+/** One retry if the model stays silent, but never after text has already reached the user. */
+export async function complete(messages: Message[], tools: object[], onText: (delta: string) => void) {
+  let sent = false;
+  const track = (delta: string) => {
+    sent = true;
+    onText(delta);
+  };
+  try {
+    return await request(messages, tools, track);
+  } catch (e) {
+    if (sent || !(e instanceof AppError) || e.code !== 'LLM_TIMEOUT') throw e;
+    return request(messages, tools, track);
+  }
+}
+
+async function request(
   messages: Message[],
   tools: object[],
   onText: (delta: string) => void,
@@ -20,7 +35,7 @@ export async function complete(
   if (!key) throw new AppError('LLM_NOT_CONFIGURED', 'LLM_API_KEY is not set on the server', 500);
 
   const model = process.env.LLM_MODEL || 'gemini-3.5-flash-lite';
-  const idleMs = Number(process.env.LLM_TIMEOUT_MS) || 25_000;
+  const idleMs = Number(process.env.LLM_TIMEOUT_MS) || 20_000;
   const abort = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   // Gives up if the model sends nothing for a while, instead of hanging until the platform kills us.
