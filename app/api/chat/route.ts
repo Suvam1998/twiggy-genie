@@ -24,6 +24,8 @@ export async function POST(req: Request) {
         if (!open) return;
         try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(e)}\n\n`)); } catch { open = false; }
       };
+      // Send something at once, so the response starts before the model answers.
+      controller.enqueue(encoder.encode('data: {"type":"start"}\n\n'));
       try {
         await runTurn(user, message, emit);
       } catch (e) {

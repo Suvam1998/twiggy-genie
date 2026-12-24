@@ -182,7 +182,10 @@ function Genie({ token, logout }: { token: string; logout: () => void }) {
         body: JSON.stringify({ message: text }),
       });
       if (res.status === 401) return logout();
-      if (!res.ok) throw new Error((await res.json()).error?.message ?? 'Request failed');
+      if (!res.ok) {
+        const failure = await res.json().catch(() => null);
+        throw new Error(failure?.error?.message ?? `The server failed or timed out (HTTP ${res.status}). Try again.`);
+      }
       await readEvents(res, (e) => {
         if (e.type === 'text') {
           reply += e.delta;
