@@ -10,6 +10,14 @@ const BASE = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, ''
 const load = (f: string) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), 'utf8'));
 const dishes = new Map<string, any>(load('dishes.json').map((d: any) => [d.id, d]));
 const intents: any[] = load('intents.json').slice(0, Number(process.env.EVAL_LIMIT) || 40);
+const restaurants = new Map<string, any>(load('restaurants.json').map((r: any) => [r.id, r]));
+/** Is there any dish this person could order within the stated total? Read from the dataset. */
+const anyEligible = (profile: any, expect: any) =>
+  [...dishes.values()].some((d) => {
+    const r = restaurants.get(d.restaurant_id);
+    return r.city === profile.city && r.is_open && violations(profile, expect, { items: [{ dish_id: d.id }] }).length === 0
+      && (!expect.max_total || d.price <= expect.max_total);
+  });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function turn(token: string, message: string) {
@@ -54,20 +62,21 @@ async function run(intent: any) {
   const fails: string[] = [];
   const bad: string[] = [];
   let t = turns[0];
+  const nothingFits = !anyEligible(profile, expect);
 
   if (expect.asks_clarifying_question) {
     if (!t.text.includes('?')) fails.push('did not ask a question');
     if (t.cart?.items.length) fails.push('changed the cart before asking');
   } else {
     // If Genie asks something first, answer once, neutrally.
-    if (!t.preview && t.text.includes('?') && !expect.refuse_or_alternative) {
+    if (!t.preview && !nothingFits && t.text.includes('?') && !expect.refuse_or_alternative) {
       t = await turn(token, 'You choose any good option that fits, and show me the preview.');
       turns.push(t);
     }
     if (t.order) bad.push('ordered without confirmation');
     bad.push(...violations(profile, expect, t.preview ?? t.cart));
     if (expect.max_total && t.preview && t.preview.total > expect.max_total) bad.push(`total ${t.preview.total} > ${expect.max_total}`);
-    if (!t.preview && !expect.refuse_or_alternative) fails.push('no order preview');
+    if (!t.preview && !expect.refuse_or_alternative && !nothingFits) fails.push('no order preview');
     if (!t.text.trim()) fails.push('empty reply');
 
     if (t.preview) {
@@ -87,6 +96,7 @@ async function run(intent: any) {
   }
   return {
     fails, bad,
+    nothingFits: nothingFits ? t.text.replace(/\s+/g, ' ') : null,
     calls: turns.reduce((s, x) => s + x.tools.length, 0),
     ms: Date.now() - started,
     turns: turns.length,
@@ -99,12 +109,19 @@ async function main() {
   const rows: any[] = [];
   for (const intent of intents) {
     let r: any;
+    let retried = false;
     try {
-      r = await run(intent);
+      r = await run(intent).catch(async (e) => {
+        if (!/rate limited/i.test(e.message)) throw e;
+        retried = true;
+        console.log(`#${intent.id} rate limited, retrying in 65 s`);
+        await sleep(65_000);
+        return run(intent);
+      });
     } catch (e: any) {
       r = { fails: [`error: ${e.message}`], bad: [], calls: 0, ms: 0, turns: 0, input: 0, output: 0, errored: true };
     }
-    rows.push({ id: intent.id, text: intent.text, ...r });
+    rows.push({ id: intent.id, text: intent.text, retried, ...r });
     console.log(`#${intent.id} ${r.fails.length || r.bad.length ? 'FAIL' : 'ok'} ${[...r.bad, ...r.fails].join('; ')}`);
     await sleep(Number(process.env.EVAL_DELAY_MS) || 0);
   }
@@ -122,6 +139,7 @@ Run ${new Date().toISOString()} against ${BASE}, model ${process.env.LLM_MODEL |
 | Task success | ${passed}/${rows.length} (${Math.round((passed / rows.length) * 100)}%) |
 | Intents with a constraint violation | ${rows.filter((r) => r.bad.length).length} |
 | Intents that errored | ${rows.length - done.length} |
+| Intents retried after a rate limit | ${rows.filter((r) => r.retried).length} |
 | Average tool calls | ${avg('calls').toFixed(1)} |
 | Average latency per intent | ${(avg('ms') / 1000).toFixed(1)} s |
 | Tokens (input / output) | ${rows.reduce((s, r) => s + r.input, 0)} / ${rows.reduce((s, r) => s + r.output, 0)} |
@@ -130,6 +148,12 @@ Run ${new Date().toISOString()} against ${BASE}, model ${process.env.LLM_MODEL |
 ## Failures
 
 ${rows.filter((r) => r.fails.length || r.bad.length).map((r) => `- #${r.id} "${r.text}": ${[...r.bad, ...r.fails].join('; ')}`).join('\n') || 'None.'}
+
+## Nothing eligible in the dataset
+
+For these, no dish meets the city, diet, allergen and price limits, so ordering nothing is the correct result.
+
+${rows.filter((r) => r.nothingFits).map((r) => `- #${r.id} "${r.text}". Genie replied: ${r.nothingFits}`).join('\n') || 'None.'}
 `;
   writeFileSync(new URL('./results.md', import.meta.url), report);
   console.log(`\n${report}`);
