@@ -58,7 +58,7 @@ The delay helps stay inside free-tier rate limits. **Results: not run yet.**
 | M1 Auth and profile | Done |
 | M2 Commerce API and simulator | Done |
 | M3 MCP server | Done; checked with the official SDK client |
-| M4 Genie agent | Built; gates tested with a scripted model, not yet with a real one |
+| M4 Genie agent | Done; an order works end to end with Gemini on the live app |
 | M5 Guardrails in code | Done |
 | M6 Evals | Script done; results pending |
 | G1 Streaming and tool trace | Done |
@@ -79,3 +79,4 @@ All except auth and the eval token need the bearer token.
 
 - 23 Dec: Claude (Sonnet 5.6) wrote the first version of the schema, commerce logic, MCP server, API routes and tests.
 - 24 Dec: Claude (Sonnet 5.6) wrote the first version of the Genie agent, web UI, eval script, tests and docs.
+- 24 Dec: With Claude, fixed a model timeout (switched to gemini-3.5-flash-lite), restyled the UI, and fixed wrong reply language and a dropped spice filter seen in live testing.

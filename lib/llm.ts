@@ -19,7 +19,7 @@ export async function complete(
   const key = process.env.LLM_API_KEY;
   if (!key) throw new AppError('LLM_NOT_CONFIGURED', 'LLM_API_KEY is not set on the server', 500);
 
-  const model = process.env.LLM_MODEL || 'gemini-3.8-flash';
+  const model = process.env.LLM_MODEL || 'gemini-3.5-flash-lite';
   const idleMs = Number(process.env.LLM_TIMEOUT_MS) || 25_000;
   const abort = new AbortController();
   let timer: NodeJS.Timeout | undefined;

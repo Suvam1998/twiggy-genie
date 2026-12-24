@@ -11,7 +11,7 @@ import { HIGH_VALUE_LIMIT, violation } from './guardrails';
 const CONFIRMATION_TTL_MINUTES = 10;
 
 export const searchSchema = z.object({
-  query: z.string().max(100).optional().describe('Words to match in dish or restaurant names, e.g. "biryani"'),
+  query: z.string().max(100).optional().describe('Words to match in dish or restaurant names, e.g. "biryani". Not for tastes like "spicy": use min_spice"'),
   cuisine: z.string().max(50).optional(),
   veg_only: z.boolean().optional(),
   max_price: z.number().positive().optional().describe('Maximum price of one dish in rupees'),
