@@ -48,6 +48,15 @@ export default function Home() {
   return token ? <Genie token={token} logout={() => save('')} /> : <Auth onToken={save} />;
 }
 
+const CRAVINGS = [
+  ['🍛', 'Biryani', 'Show me a good biryani'],
+  ['🌶️', 'Spicy', 'Something spicy under 300'],
+  ['🥗', 'Light', 'A light, healthy meal'],
+  ['🍨', 'Dessert', 'A dessert under 150'],
+  ['⚡', 'Quick', 'Something that arrives in 30 minutes'],
+];
+const STAGES = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+
 function ProfileFields({ initial }: { initial?: any }) {
   return (
     <>
@@ -88,9 +97,19 @@ function Auth({ onToken }: { onToken: (t: string) => void }) {
     }
   }
   return (
+    <div className="welcome">
+    <section className="pitch">
+      <div className="brand">Twiggy Genie</div>
+      <h1>Say what you&apos;re craving.</h1>
+      <p>Genie finds it, builds your cart and waits for your yes.</p>
+      <ul>
+        <li>🥜 Skips your allergens</li>
+        <li>🥬 Sticks to your diet</li>
+        <li>🛵 Tracks your order live</li>
+      </ul>
+    </section>
     <form className="auth" onSubmit={submit}>
-      <h1>Twiggy Genie</h1>
-      <p className="mute">Order food by chatting. It respects your diet and allergies, and never orders without your yes.</p>
+      <h2>{signup ? 'Create your account' : 'Welcome back'}</h2>
       <label>Email<input name="email" type="email" required autoComplete="email" /></label>
       <label>Password (8+ characters)<input name="password" type="password" minLength={8} required /></label>
       {signup && <ProfileFields />}
@@ -100,6 +119,7 @@ function Auth({ onToken }: { onToken: (t: string) => void }) {
         {signup ? 'I already have an account' : 'Create a new account'}
       </button>
     </form>
+    </div>
   );
 }
 
@@ -140,6 +160,11 @@ function Tracker({ token, initial }: { token: string; initial: any }) {
     <div className="card">
       <h2>Order · ₹{order.total}</h2>
       <div className="status">{order.status.replaceAll('_', ' ')}</div>
+      {order.status !== 'CANCELLED' && (
+        <div className="progress" aria-hidden="true">
+          {STAGES.map((stage, n) => <i key={stage} className={n <= STAGES.indexOf(order.status) ? 'on' : ''} />)}
+        </div>
+      )}
       {order.items.map((i: any) => <div className="mute" key={i.dish_id}>{i.quantity} × {i.name}</div>)}
       {(order.status === 'PLACED' || order.status === 'ACCEPTED') && (
         <button onClick={() => api(`/api/orders/${order.order_id}/cancel`, token, 'POST').then(setOrder).catch((e) => alert(e.message))}>
@@ -262,10 +287,21 @@ function Genie({ token, logout }: { token: string; logout: () => void }) {
         <main className="chat">
           <div className="log">
             {!items.length && (
-              <div className="row">
-                {[`Suggest something for ${meal}`, 'Order my usual', 'Kuch spicy chahiye, 300 ke andar'].map((s) => (
-                  <button key={s} onClick={() => send(s)}>{s}</button>
-                ))}
+              <div className="start">
+                <div className="hero">
+                  <h2>What sounds good for {meal}?</h2>
+                  <p>Type it, say it, or pick one below.</p>
+                </div>
+                <div className="cravings">
+                  {CRAVINGS.map(([icon, label, message]) => (
+                    <button key={label} onClick={() => send(message)}><span aria-hidden="true">{icon}</span>{label}</button>
+                  ))}
+                </div>
+                <div className="row">
+                  {['Order my usual', 'Kuch spicy chahiye, 300 ke andar'].map((s) => (
+                    <button key={s} className="chip" onClick={() => send(s)}>{s}</button>
+                  ))}
+                </div>
               </div>
             )}
             {items.map((item, n) => {
@@ -300,8 +336,8 @@ function Genie({ token, logout }: { token: string; logout: () => void }) {
           </form>
         </main>
         <aside>
-          <div className="card">
-            <h2>Cart</h2>
+          <div className="card ticket">
+            <h2>Your cart</h2>
             {cart?.items.length ? <CartLines cart={cart} /> : <div className="mute">Your cart is empty.</div>}
           </div>
           {orders.slice(0, 3).map((o) => <Tracker key={o.order_id} token={token} initial={o} />)}
