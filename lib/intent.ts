@@ -68,3 +68,8 @@ export function readConstraints(text: string, previous: Constraints): Constraint
 export function isYes(text: string): boolean {
   return /^\s*(?:(?:yes|yep|yeah|yup|sure|ok|okay|haan|haa|ha|ji)[\s,.!]*)?(?:yes|yep|yeah|yup|confirm(?:ed)?(?: (?:it|the order))?|go ahead|do it|place (?:it|the order|my order|order)|order (?:it|now)|haan(?: ji)?|haanji|kar do|order kar do|mangwa do)(?:[\s,]*(?:please|pls|bhai))?[\s.!]*$/i.test(text);
 }
+
+/** A request that names no food, taste or meal. Genie asks one question instead of choosing. */
+export function isVague(text: string): boolean {
+  return /^\s*(?:(?:please )?(?:order|get|give|send|i want|i'd like)(?: me)? )?(?:(?:something|anything)(?: (?:nice|good|tasty|yummy|to eat))?|kuch (?:bhi|accha|achha|acha)(?: (?:khane ko|chahiye|mangwa do))?)(?: please| pls)?[\s.!?]*$/i.test(text);
+}

@@ -8,7 +8,7 @@ import type { User } from './auth';
 import { query } from './db';
 import { AppError } from './errors';
 import { HIGH_VALUE_LIMIT } from './guardrails';
-import { isYes, noConstraints, readConstraints, stricterDiet, type Constraints } from './intent';
+import { isVague, isYes, noConstraints, readConstraints, stricterDiet, type Constraints } from './intent';
 import { complete, type Message } from './llm';
 import { buildServer } from './mcp';
 import { usualOrders, viewCart } from './service';
@@ -146,6 +146,11 @@ export async function runTurn(user: User, text: string, emit: Emit): Promise<voi
           say(`I could not place the order. ${String(result).replace(/^[A-Z_]+:\s*/, '')} Ask me to preview it again.`);
         }
       }
+    } else if (isVague(text)) {
+      // Decided in code: past orders made the model pick for the user instead of asking.
+      const usual = (await usualOrders(me))[0];
+      const option = usual ? ` Or your usual (${usual.dishes} from ${usual.restaurant_name})?` : '';
+      say(`Happy to help. What are you in the mood for: something spicy, a light meal or a dessert?${option}`);
     } else {
       await converse(me, state, client, emit, say);
     }

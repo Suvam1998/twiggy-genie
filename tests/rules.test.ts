@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isOpen } from '../lib/geo';
 import { normalizeAllergens, violation } from '../lib/guardrails';
 import { statusAt } from '../lib/service';
-import { isYes, noConstraints, readConstraints } from '../lib/intent';
+import { isVague, isYes, noConstraints, readConstraints } from '../lib/intent';
 
 const dish = { name: 'X', veg_type: 'veg', jain_friendly: false, allergens: ['dairy'] };
 
@@ -52,6 +52,10 @@ describe('reading the user', () => {
     expect(read('I am allergic to sesame').unverifiable).toEqual(['sesame']);
     expect(read('I am not vegetarian').diet).toBeUndefined();
     expect(read('300 ke andar kuch').maxTotal).toBe(300);
+  });
+  it('spots requests too vague to act on', () => {
+    for (const t of ['something nice', 'Order something good please', 'kuch accha']) expect(isVague(t), t).toBe(true);
+    for (const t of ['something spicy', 'order something nice under 300', 'a dessert', 'make it two']) expect(isVague(t), t).toBe(false);
   });
   it('accepts only a whole-message yes', () => {
     for (const t of ['yes', 'Yes, place the order', 'haan kar do', 'ok confirm']) expect(isYes(t), t).toBe(true);
